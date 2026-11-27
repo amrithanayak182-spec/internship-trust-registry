@@ -1,0 +1,234 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  STUDENT
+  ADMIN
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING_VERIFICATION
+  VERIFIED_EMPLOYER
+  CAUTION_ADVISORY
+  HIGH_RISK_WARNING
+}
+
+enum ScamCategory {
+  REGISTRATION_FEE_SCAM
+  FAKE_COMPANY
+  MISLEADING_DESCRIPTION
+  UNPAID_EXPLOITATION
+  FAKE_RECRUITMENT
+  IDENTITY_THEFT_PHISHING
+  OTHER
+}
+
+enum ReportStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  VERIFIED_INCIDENT
+  REJECTED
+}
+
+enum ReviewModerationStatus {
+  APPROVED
+  PENDING
+  HIDDEN
+}
+
+enum AuditActionType {
+  REPORT_SUBMITTED
+  REPORT_STATUS_CHANGED
+  EMPLOYER_CREATED
+  EMPLOYER_VERIFICATION_CHANGED
+  TRUST_SCORE_RECALCULATED
+  REVIEW_MODERATED
+  EVIDENCE_UPLOADED
+}
+
+model User {
+  id             String   @id @default(uuid())
+  email          String   @unique
+  passwordHash   String   @map("password_hash")
+  fullName       String   @map("full_name")
+  role           UserRole @default(STUDENT)
+  university     String?
+  graduationYear Int?     @map("graduation_year")
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  createdEmployers Employer[]            @relation("EmployerCreator")
+  submittedReports ScamReport[]          @relation("ReportAuthor")
+  moderatedReports ScamReport[]          @relation("ReportModerator")
+  uploadedEvidence ReportEvidence[]
+  statusChanges    ReportStatusHistory[]
+  reviews          EmployerReview[]
+  auditLogs        AuditLog[]
+
+  @@index([role])
+  @@map("users")
+}
+
+model Employer {
+  id                      String             @id @default(uuid())
+  name                    String
+  slug                    String             @unique
+  domain                  String?            @unique
+  website                 String?
+  industry                String
+  headquarters            String?
+  companySize             String?            @map("company_size")
+  registrationNumber      String?            @map("registration_number")
+  description             String             @db.Text
+  verificationStatus      VerificationStatus @default(UNVERIFIED) @map("verification_status")
+  verificationNotes       String?            @map("verification_notes") @db.Text
+  verifiedAt              DateTime?          @map("verified_at")
+  trustScore              Float              @default(50.0) @map("trust_score")
+  trustBreakdown          Json               @default("{}") @map("trust_breakdown")
+  verifiedReviewsCount    Int                @default(0) @map("verified_reviews_count")
+  averageRating           Float              @default(0.0) @map("average_rating")
+  verifiedIncidentsCount  Int                @default(0) @map("verified_incidents_count")
+  unverifiedReportsCount  Int                @default(0) @map("unverified_reports_count")
+  underReviewReportsCount Int                @default(0) @map("under_review_reports_count")
+  rejectedReportsCount    Int                @default(0) @map("rejected_reports_count")
+  createdById             String?            @map("created_by_id")
+  createdAt               DateTime           @default(now()) @map("created_at")
+  updatedAt               DateTime           @updatedAt @map("updated_at")
+
+  createdBy User?            @relation("EmployerCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reports   ScamReport[]
+  reviews   EmployerReview[]
+
+  @@index([name])
+  @@index([industry])
+  @@index([verificationStatus])
+  @@index([trustScore])
+  @@map("employers")
+}
+
+model ScamReport {
+  id                  String       @id @default(uuid())
+  referenceCode       String       @unique @map("reference_code")
+  employerId          String       @map("employer_id")
+  reporterId          String       @map("reporter_id")
+  scamCategory        ScamCategory @map("scam_category")
+  status              ReportStatus @default(SUBMITTED)
+  title               String
+  roleOffered         String       @map("role_offered")
+  platformFound       String       @map("platform_found")
+  incidentDate        DateTime     @map("incident_date")
+  financialLossAmount Float?       @map("financial_loss_amount")
+  currency            String       @default("USD")
+  description         String       @db.Text
+  redFlags            String[]     @default([]) @map("red_flags")
+  isAnonymousPublic   Boolean      @default(true) @map("is_anonymous_public")
+  severityScore       Int          @default(2) @map("severity_score")
+  moderatorId         String?      @map("moderator_id")
+  moderatorNotes      String?      @map("moderator_notes") @db.Text
+  rejectionReason     String?      @map("rejection_reason") @db.Text
+  reviewedAt          DateTime?    @map("reviewed_at")
+  createdAt           DateTime     @default(now()) @map("created_at")
+  updatedAt           DateTime     @updatedAt @map("updated_at")
+
+  employer      Employer              @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  reporter      User                  @relation("ReportAuthor", fields: [reporterId], references: [id], onDelete: Cascade)
+  moderator     User?                 @relation("ReportModerator", fields: [moderatorId], references: [id], onDelete: SetNull)
+  evidence      ReportEvidence[]
+  statusHistory ReportStatusHistory[]
+
+  @@index([employerId, status])
+  @@index([reporterId])
+  @@index([scamCategory])
+  @@index([status])
+  @@index([createdAt])
+  @@map("scam_reports")
+}
+
+model ReportEvidence {
+  id               String   @id @default(uuid())
+  reportId         String   @map("report_id")
+  uploadedById     String   @map("uploaded_by_id")
+  originalFileName String   @map("original_file_name")
+  storedFileName   String   @map("stored_file_name")
+  mimeType         String   @map("mime_type")
+  fileSizeBytes    Int      @map("file_size_bytes")
+  fileUrl          String   @map("file_url")
+  description      String?
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  report     ScamReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  uploadedBy User       @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("report_evidence")
+}
+
+model ReportStatusHistory {
+  id          String        @id @default(uuid())
+  reportId    String        @map("report_id")
+  changedById String        @map("changed_by_id")
+  fromStatus  ReportStatus? @map("from_status")
+  toStatus    ReportStatus  @map("to_status")
+  note        String?       @db.Text
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  report    ScamReport @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  changedBy User       @relation(fields: [changedById], references: [id], onDelete: Cascade)
+
+  @@index([reportId])
+  @@map("report_status_history")
+}
+
+model EmployerReview {
+  id                 String                 @id @default(uuid())
+  employerId         String                 @map("employer_id")
+  authorId           String                 @map("author_id")
+  roleTitle          String                 @map("role_title")
+  internshipType     String                 @map("internship_type")
+  rating             Int
+  stipendFairness    Int                    @map("stipend_fairness")
+  mentorshipQuality  Int                    @map("mentorship_quality")
+  transparencyRating Int                    @map("transparency_rating")
+  title              String
+  pros               String                 @db.Text
+  cons               String                 @db.Text
+  wouldRecommend     Boolean                @map("would_recommend")
+  moderationStatus   ReviewModerationStatus @default(APPROVED) @map("moderation_status")
+  moderationNote     String?                @map("moderation_note") @db.Text
+  createdAt          DateTime               @default(now()) @map("created_at")
+  updatedAt          DateTime               @updatedAt @map("updated_at")
+
+  employer Employer @relation(fields: [employerId], references: [id], onDelete: Cascade)
+  author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@unique([employerId, authorId])
+  @@index([employerId, moderationStatus])
+  @@index([authorId])
+  @@map("employer_reviews")
+}
+
+model AuditLog {
+  id         String          @id @default(uuid())
+  actorId    String?         @map("actor_id")
+  actionType AuditActionType @map("action_type")
+  entityType String          @map("entity_type")
+  entityId   String          @map("entity_id")
+  summary    String
+  metadata   Json?
+  createdAt  DateTime        @default(now()) @map("created_at")
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actionType])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

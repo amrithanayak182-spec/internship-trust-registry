@@ -1,0 +1,72 @@
+{
+  "info": {
+    "name": "Internship Scam Reporting & Employer Trust Registry API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "token", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Auth - Login (Admin)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"admin@trustregistry.edu\",\n  \"password\": \"AdminTrust#2026\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "Auth - Register Student",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"student.new@university.edu\",\n  \"password\": \"Password123!\",\n  \"fullName\": \"New Student\",\n  \"university\": \"MIT\",\n  \"graduationYear\": 2027\n}"
+        },
+        "url": "{{baseUrl}}/auth/register"
+      }
+    },
+    {
+      "name": "Employers - List & Search",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/employers?page=1&limit=10"
+      }
+    },
+    {
+      "name": "Employers - Detail by Slug",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/employers/cloudscale-systems-inc"
+      }
+    },
+    {
+      "name": "Reports - Public Verified Warnings",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/reports/public-warnings"
+      }
+    },
+    {
+      "name": "Admin - Analytics Overview",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+        "url": "{{baseUrl}}/admin/overview"
+      }
+    }
+  ]
+}
